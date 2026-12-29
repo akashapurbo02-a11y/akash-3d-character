@@ -1,0 +1,47 @@
+import bpy, math, os
+from mathutils import Vector
+ROOT=os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
+OUT=os.path.join(ROOT,'output'); os.makedirs(OUT,exist_ok=True)
+bpy.ops.object.select_all(action='SELECT'); bpy.ops.object.delete(use_global=False)
+def mat(n,c):
+ m=bpy.data.materials.new(n); m.diffuse_color=(*c,1); return m
+skin=mat('Warm skin',(.55,.31,.21)); shirt=mat('Deep blue shirt',(.025,.07,.22)); jeans=mat('Blue jeans',(.035,.10,.28)); hair=mat('Black hair',(.012,.009,.015)); white=mat('White sneakers',(.9,.91,.93)); dark=mat('Dark details',(.025,.02,.025))
+def ball(n,loc,scale,ma):
+ bpy.ops.mesh.primitive_uv_sphere_add(segments=24,ring_count=16,location=loc); o=bpy.context.object; o.name=n; o.scale=scale; bpy.ops.object.transform_apply(location=False,rotation=False,scale=True); o.data.materials.append(ma)
+ for p in o.data.polygons:p.use_smooth=True
+ return o
+ad=bpy.data.armatures.new('AkashHumanoid'); rig=bpy.data.objects.new('AKASH_RIG',ad); bpy.context.collection.objects.link(rig); bpy.context.view_layer.objects.active=rig; rig.select_set(True); bpy.ops.object.mode_set(mode='EDIT')
+def bone(n,h,t,p=None):
+ x=ad.edit_bones.new(n); x.head=h; x.tail=t
+ if p:x.parent=ad.edit_bones[p]
+bone('root',(0,0,0),(0,0,.15)); bone('pelvis',(0,0,.9),(0,0,1.1),'root'); bone('spine',(0,0,1.1),(0,0,1.48),'pelvis'); bone('chest',(0,0,1.48),(0,0,1.68),'spine'); bone('neck',(0,0,1.68),(0,0,1.82),'chest'); bone('head',(0,0,1.82),(0,0,2.15),'neck')
+for s,v in [('L',1),('R',-1)]:
+ bone('upper_arm.'+s,(v*.22,0,1.62),(v*.48,0,1.45),'chest'); bone('forearm.'+s,(v*.48,0,1.45),(v*.69,0,1.27),'upper_arm.'+s); bone('hand.'+s,(v*.69,0,1.27),(v*.79,0,1.24),'forearm.'+s)
+ for i in range(4):
+  x=v*(.75+i*.018); bone('finger%d.%s'%(i+1,s),(x,0,1.25),(x+v*.035,0,1.18),'hand.'+s)
+ bone('thigh.'+s,(v*.12,0,1),(v*.12,0,.55),'pelvis'); bone('shin.'+s,(v*.12,0,.55),(v*.12,0,.12),'thigh.'+s); bone('foot.'+s,(v*.12,0,.12),(v*.12,-.2,.08),'shin.'+s)
+bpy.ops.object.mode_set(mode='OBJECT'); rig.show_in_front=True
+def attach(o,b):o.parent=rig; o.parent_type='BONE'; o.parent_bone=b
+attach(ball('Torso',(0,0,1.42),(.29,.16,.36),shirt),'spine'); attach(ball('Chest',(0,0,1.62),(.33,.17,.2),shirt),'chest'); attach(ball('Neck',(0,0,1.77),(.1,.1,.13),skin),'neck'); attach(ball('Head',(0,-.01,2),(.23,.2,.28),skin),'head'); attach(ball('Hair',(0,.015,2.19),(.24,.22,.13),hair),'head')
+for s,v in [('L',1),('R',-1)]:
+ attach(ball('EyeWhite.'+s,(v*.08,-.19,2.03),(.05,.025,.034),white),'head'); attach(ball('Pupil.'+s,(v*.08,-.214,2.03),(.022,.012,.024),dark),'head'); attach(ball('Brow.'+s,(v*.08,-.195,2.09),(.06,.018,.016),hair),'head'); attach(ball('Sleeve.'+s,(v*.36,0,1.54),(.14,.13,.16),shirt),'upper_arm.'+s); attach(ball('Forearm.'+s,(v*.59,0,1.36),(.12,.11,.14),shirt),'forearm.'+s); attach(ball('Hand.'+s,(v*.75,0,1.24),(.07,.055,.065),skin),'hand.'+s); attach(ball('Thigh.'+s,(v*.12,0,.79),(.11,.13,.25),jeans),'thigh.'+s); attach(ball('Shin.'+s,(v*.12,0,.34),(.08,.10,.24),jeans),'shin.'+s); attach(ball('Shoe.'+s,(v*.12,-.08,.09),(.12,.21,.08),white),'foot.'+s)
+def make_action(name,frames):
+ bpy.context.view_layer.objects.active=rig; bpy.ops.object.mode_set(mode='POSE')
+ for p in rig.pose.bones:p.rotation_mode='XYZ'
+ for frame,vals in frames:
+  bpy.context.scene.frame_set(frame)
+  for n,r in vals.items():
+   p=rig.pose.bones.get(n)
+   if p:p.rotation_euler=r; p.keyframe_insert(data_path='rotation_euler',frame=frame,group=n)
+ bpy.ops.object.mode_set(mode='OBJECT')
+ if rig.animation_data and rig.animation_data.action:rig.animation_data.action.name=name
+make_action('Idle_Breathing',[(1,{'chest':(0,0,0)}),(12,{'chest':(-.025,0,0)}),(24,{'chest':(0,0,0)})])
+make_action('Walk_Forward',[(1,{'thigh.L':(.45,0,0),'thigh.R':(-.45,0,0),'upper_arm.L':(-.3,0,0),'upper_arm.R':(.3,0,0)}),(13,{'thigh.L':(-.45,0,0),'thigh.R':(.45,0,0),'upper_arm.L':(.3,0,0),'upper_arm.R':(-.3,0,0)}),(25,{'thigh.L':(.45,0,0),'thigh.R':(-.45,0,0),'upper_arm.L':(-.3,0,0),'upper_arm.R':(.3,0,0)})])
+make_action('Run',[(1,{'thigh.L':(.8,0,0),'thigh.R':(-.8,0,0)}),(9,{'thigh.L':(-.8,0,0),'thigh.R':(.8,0,0)}),(17,{'thigh.L':(.8,0,0),'thigh.R':(-.8,0,0)})])
+make_action('Explain_Talking',[(1,{'upper_arm.R':(0,0,-.1)}),(12,{'upper_arm.R':(-.3,0,-.25),'forearm.R':(-.4,0,0)}),(24,{'upper_arm.R':(0,0,-.1)})])
+make_action('Sit_Pose',[(1,{'thigh.L':(0,0,0),'thigh.R':(0,0,0)}),(12,{'thigh.L':(-1.1,0,0),'thigh.R':(-1.1,0,0),'spine':(.1,0,0)}),(24,{'thigh.L':(-1.1,0,0),'thigh.R':(-1.1,0,0),'spine':(.1,0,0)})])
+make_action('Nod',[(1,{'head':(0,0,0)}),(8,{'head':(.16,0,0)}),(16,{'head':(-.1,0,0)}),(24,{'head':(0,0,0)})]); make_action('Shake_Head',[(1,{'head':(0,0,0)}),(8,{'head':(0,.22,0)}),(16,{'head':(0,-.22,0)}),(24,{'head':(0,0,0)})])
+bpy.ops.object.select_all(action='SELECT'); bpy.context.view_layer.objects.active=rig
+bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT,'akash_character.blend')); bpy.ops.export_scene.gltf(filepath=os.path.join(OUT,'akash_character.glb'),export_format='GLB',export_animations=True)
+open(os.path.join(OUT,'build_report.txt'),'w').write('Procedural 3D prototype built. Basic armature and starter actions included. Not a photorealistic reference reconstruction. No facial blendshapes or Bangla lip-sync yet.\\n')
+print('AKASH BUILD FINISHED')
