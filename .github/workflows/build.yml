@@ -1,0 +1,28 @@
+name: Build Akash 3D Character
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Blender
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y blender
+      - name: Build 3D prototype
+        run: |
+          mkdir -p output
+          blender --background --python blender/build_akash.py
+      - name: Upload Blender and GLB files
+        uses: actions/upload-artifact@v4
+        with:
+          name: Akash-3D-Prototype
+          path: |
+            output/akash_character.blend
+            output/akash_character.glb
+            output/build_report.txt
