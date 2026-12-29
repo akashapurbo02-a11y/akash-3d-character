@@ -41,7 +41,49 @@ make_action('Run',[(1,{'thigh.L':(.8,0,0),'thigh.R':(-.8,0,0)}),(9,{'thigh.L':(-
 make_action('Explain_Talking',[(1,{'upper_arm.R':(0,0,-.1)}),(12,{'upper_arm.R':(-.3,0,-.25),'forearm.R':(-.4,0,0)}),(24,{'upper_arm.R':(0,0,-.1)})])
 make_action('Sit_Pose',[(1,{'thigh.L':(0,0,0),'thigh.R':(0,0,0)}),(12,{'thigh.L':(-1.1,0,0),'thigh.R':(-1.1,0,0),'spine':(.1,0,0)}),(24,{'thigh.L':(-1.1,0,0),'thigh.R':(-1.1,0,0),'spine':(.1,0,0)})])
 make_action('Nod',[(1,{'head':(0,0,0)}),(8,{'head':(.16,0,0)}),(16,{'head':(-.1,0,0)}),(24,{'head':(0,0,0)})]); make_action('Shake_Head',[(1,{'head':(0,0,0)}),(8,{'head':(0,.22,0)}),(16,{'head':(0,-.22,0)}),(24,{'head':(0,0,0)})])
+
+# Facial features: mouth cavity, teeth, tongue, and exportable phoneme shape keys
+mouth=ball('Mouth_Cavity',(0,-.205,1.925),(.068,.022,.026),dark); attach(mouth,'head')
+mouth.shape_key_add(name='Basis')
+open_key=mouth.shape_key_add(name='A_Open')
+for v in open_key.data:
+ v.co.z *= 2.8
+smile_key=mouth.shape_key_add(name='E_Smile')
+for v in smile_key.data:
+ v.co.x *= 1.12
+ v.co.z *= .55
+teeth=ball('Upper_Teeth',(0,-.229,1.94),(.045,.008,.009),white); attach(teeth,'head')
+tongue_mat=mat('Tongue pink',(.65,.12,.18))
+tongue=ball('Tongue',(0,-.231,1.908),(.028,.009,.009),tongue_mat); attach(tongue,'head')
+# Eye highlights and ears
+for s,v in [('L',1),('R',-1)]:
+ attach(ball('EyeHighlight.'+s,(v*.073,-.229,2.045),(.009,.006,.01),white),'head')
+ attach(ball('Ear.'+s,(v*.225,-.005,1.99),(.045,.07,.075),skin),'head')
+# Animate a reusable talking mouth cycle
+keys=mouth.data.shape_keys
+keys.animation_data_create()
+talk=keys.animation_data.action = bpy.data.actions.new('Face_Talk_Phoneme_Cycle')
+for fr,val in [(1,0.0),(5,0.9),(9,0.15),(13,0.65),(17,0.0),(21,0.8),(25,0.0)]:
+ open_key.value=val
+ open_key.keyframe_insert(data_path='value',frame=fr,group='Mouth phonemes')
+# Basic studio floor, camera, and lights for a preview render
+floor_mat=mat('Studio floor',(.12,.14,.18))
+bpy.ops.mesh.primitive_plane_add(size=200, location=(0,0,-.015))
+floor=bpy.context.object; floor.name='Preview_Ground'; floor.data.materials.append(floor_mat)
+bpy.ops.object.camera_add(location=(3.7,-6.8,2.4))
+cam=bpy.context.object; cam.name='Preview_Camera'
+cam.rotation_euler=(Vector((0,0,1.05))-cam.location).to_track_quat('-Z','Y').to_euler()
+bpy.context.scene.camera=cam
+for name,loc,power,size in [('Key',(4,-4,5),900,4),('Fill',(-4,-2,3),550,3),('Rim',(0,4,4),700,3)]:
+ bpy.ops.object.light_add(type='AREA',location=loc)
+ lamp=bpy.context.object; lamp.name=name; lamp.data.energy=power; lamp.data.shape='DISK'; lamp.data.size=size
+ lamp.rotation_euler=(Vector((0,0,1.2))-lamp.location).to_track_quat('-Z','Y').to_euler()
+scene=bpy.context.scene
+scene.render.engine='BLENDER_EEVEE_NEXT'
+scene.render.resolution_x=900; scene.render.resolution_y=900; scene.render.resolution_percentage=100
+scene.frame_start=1; scene.frame_end=25
+
 bpy.ops.object.select_all(action='SELECT'); bpy.context.view_layer.objects.active=rig
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT,'akash_character.blend')); bpy.ops.export_scene.gltf(filepath=os.path.join(OUT,'akash_character.glb'),export_format='GLB',export_animations=True)
-open(os.path.join(OUT,'build_report.txt'),'w').write('Procedural 3D prototype built. Basic armature and starter actions included. Not a photorealistic reference reconstruction. No facial blendshapes or Bangla lip-sync yet.\\n')
+open(os.path.join(OUT,'build_report.txt'),'w').write('Akash procedural character prototype. Includes basic humanoid armature, starter body actions, mouth cavity, teeth, tongue, A_Open and E_Smile shape keys, talking mouth cycle, camera, lights and floor. Phoneme shapes are generic and do not constitute automatic Bangla audio lip-sync. Model is a stylized prototype, not photorealistic.\\n')
 print('AKASH BUILD FINISHED')
