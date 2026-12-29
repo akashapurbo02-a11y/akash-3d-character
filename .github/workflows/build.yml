@@ -10,14 +10,20 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Install Blender
+      - name: Install Blender and NumPy
         run: |
           sudo apt-get update
-          sudo apt-get install -y blender
+          sudo apt-get install -y blender python3-numpy
       - name: Build 3D prototype
+        shell: bash
         run: |
+          set -euo pipefail
           mkdir -p output
+          export PYTHONPATH="/usr/lib/python3/dist-packages:${PYTHONPATH:-}"
           blender --background --python blender/build_akash.py
+          test -s output/akash_character.blend
+          test -s output/akash_character.glb
+          test -s output/build_report.txt
       - name: Upload Blender and GLB files
         uses: actions/upload-artifact@v4
         with:
