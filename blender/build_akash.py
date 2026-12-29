@@ -66,6 +66,78 @@ talk=keys.animation_data.action = bpy.data.actions.new('Face_Talk_Phoneme_Cycle'
 for fr,val in [(1,0.0),(5,0.9),(9,0.15),(13,0.65),(17,0.0),(21,0.8),(25,0.0)]:
  open_key.value=val
  open_key.keyframe_insert(data_path='value',frame=fr,group='Mouth phonemes')
+
+# Reusable stylized family-drama cast: separate named character groups
+def cast_mat(name, color):
+ return mat(name, color)
+def cast_ball(name, loc, scale, material):
+ return ball(name, loc, scale, material)
+def cast_cylinder(name, a, b, radius, material):
+ mid=(Vector(a)+Vector(b))*0.5
+ bpy.ops.mesh.primitive_cylinder_add(vertices=16, radius=radius, depth=(Vector(b)-Vector(a)).length, location=mid)
+ ob=bpy.context.object; ob.name=name; ob.data.materials.append(material)
+ ob.rotation_euler=(Vector(b)-Vector(a)).to_track_quat('Z','Y').to_euler()
+ for p in ob.data.polygons:p.use_smooth=True
+ return ob
+def make_cast_person(role, x, gender, age, outfit, skin_color, hair_color, height=1.0):
+ coll=bpy.data.collections.new('CAST_'+role.replace(' ','_')); bpy.context.scene.collection.children.link(coll)
+ clothes=cast_mat(role+'_clothes',outfit); face=cast_mat(role+'_skin',skin_color); hairm=cast_mat(role+'_hair',hair_color)
+ shoe=white
+ z=height
+ made=[]
+ def keep(o):
+  for cc in list(o.users_collection): cc.objects.unlink(o)
+  coll.objects.link(o); made.append(o); return o
+ # Head/body proportions vary gently by age and role; intentionally stylized, not photorealistic.
+ keep(cast_ball(role+'_Torso',(x,0,1.02*z),(.22*z,.13*z,.30*z),clothes))
+ keep(cast_ball(role+'_Head',(x,-.005,1.52*z),(.17*z,.15*z,.20*z),face))
+ keep(cast_ball(role+'_Hair',(x,.012,1.68*z),(.18*z,.16*z,.09*z),hairm))
+ for side in [-1,1]:
+  keep(cast_ball(role+'_Eye',(x+side*.06*z,-.145*z,1.55*z),(.022*z,.012*z,.025*z),dark))
+  keep(cast_cylinder(role+'_Arm',(x+side*.19*z,0,1.22*z),(x+side*.29*z,-.01,.78*z),.055*z,clothes))
+  keep(cast_ball(role+'_Hand',(x+side*.29*z,-.01,.76*z),(.05*z,.05*z,.06*z),face))
+  keep(cast_cylinder(role+'_Leg',(x+side*.09*z,0,.78*z),(x+side*.10*z,-.01,.18*z),.07*z,clothes))
+  keep(cast_ball(role+'_Shoe',(x+side*.10*z,-.06,.10*z),(.09*z,.15*z,.05*z),shoe))
+ # Adult women receive a simple shawl/scarf accent; older roles get a beard accent.
+ if gender=='woman':
+  scarf=cast_mat(role+'_scarf',(.65,.22,.32))
+  keep(cast_ball(role+'_Scarf',(x,-.115*z,1.20*z),(.23*z,.035*z,.30*z),scarf))
+ if age=='elder':
+  keep(cast_ball(role+'_Beard',(x,-.14*z,1.40*z),(.09*z,.045*z,.10*z),hairm))
+ # Collection root lets the complete character be moved together in Blender.
+ root=bpy.data.objects.new(role+'_ROOT',None); coll.objects.link(root)
+ for ob in made: ob.parent=root
+ return root
+cast_specs=[
+ ('Mother',-3.2,'woman','elder',(.48,.12,.22),(.55,.31,.22),(.12,.08,.06),.92),
+ ('Father',-2.6,'man','elder',(.22,.34,.48),(.55,.31,.22),(.035,.025,.02),1.02),
+ ('Brother',-2.0,'man','adult',(.10,.25,.55),(.55,.31,.22),(.02,.015,.01),1.0),
+ ('Sister',-1.4,'woman','adult',(.55,.16,.30),(.62,.38,.28),(.025,.015,.01),.96),
+ ('Wife',-0.8,'woman','adult',(.28,.38,.62),(.58,.34,.24),(.02,.015,.01),.98),
+ ('Child',-0.2,'man','child',(.95,.62,.08),(.62,.38,.28),(.025,.015,.01),.62),
+ ('Uncle_Relative',.6,'man','elder',(.30,.38,.25),(.55,.31,.22),(.10,.08,.07),1.0),
+ ('Aunt_Relative',1.2,'woman','elder',(.58,.30,.12),(.62,.38,.28),(.12,.08,.06),.90),
+ ('Friend',1.8,'man','adult',(.12,.42,.42),(.55,.31,.22),(.02,.015,.01),1.0),
+ ('Village_Elder',2.4,'man','elder',(.40,.32,.18),(.55,.31,.22),(.12,.08,.06),1.0),
+ ('Chairman',3.0,'man','adult',(.20,.20,.28),(.55,.31,.22),(.02,.015,.01),1.04),
+ ('Father_In_Law',3.6,'man','elder',(.32,.40,.55),(.55,.31,.22),(.10,.08,.06),1.0),
+ ('Mother_In_Law',4.2,'woman','elder',(.52,.18,.28),(.62,.38,.28),(.12,.08,.06),.90),
+ ('Doctor',4.8,'man','adult',(.88,.88,.90),(.55,.31,.22),(.02,.015,.01),1.02),
+ ('Shopkeeper',5.4,'man','elder',(.18,.38,.26),(.55,.31,.22),(.12,.08,.06),.98)
+]
+for spec in cast_specs: make_cast_person(*spec)
+# Simple reusable Bangladeshi story locations: floor pads and identifiable props.
+def make_location(name, x, color):
+ mc=cast_mat(name+'_ground',color)
+ bpy.ops.mesh.primitive_plane_add(size=2.8, location=(x,1.2,-.02))
+ p=bpy.context.object; p.name=name+'_Floor'; p.data.materials.append(mc)
+ bpy.ops.mesh.primitive_cube_add(size=1, location=(x,1.2,.5))
+ wall=bpy.context.object; wall.name=name+'_Backdrop'; wall.scale=(1.35,.08,.5); wall.data.materials.append(mc)
+make_location('Village_Courtyard',-2.0, (.34,.25,.14))
+make_location('Family_Living_Room',1.0,(.55,.42,.30))
+make_location('Shop',4.0,(.28,.22,.12))
+make_location('Clinic',7.0,(.72,.76,.78))
+
 # Basic studio floor, camera, and lights for a preview render
 floor_mat=mat('Studio floor',(.12,.14,.18))
 bpy.ops.mesh.primitive_plane_add(size=200, location=(0,0,-.015))
@@ -79,7 +151,7 @@ for name,loc,power,size in [('Key',(4,-4,5),900,4),('Fill',(-4,-2,3),550,3),('Ri
  lamp=bpy.context.object; lamp.name=name; lamp.data.energy=power; lamp.data.shape='DISK'; lamp.data.size=size
  lamp.rotation_euler=(Vector((0,0,1.2))-lamp.location).to_track_quat('-Z','Y').to_euler()
 scene=bpy.context.scene
-scene.render.engine='BLENDER_EEVEE_NEXT'
+scene.render.engine='BLENDER_EEVEE'
 scene.render.resolution_x=900; scene.render.resolution_y=900; scene.render.resolution_percentage=100
 scene.frame_start=1; scene.frame_end=25
 
