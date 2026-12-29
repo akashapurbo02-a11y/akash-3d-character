@@ -181,3 +181,28 @@ bpy.ops.object.select_all(action='SELECT'); bpy.context.view_layer.objects.activ
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT,'akash_character.blend')); bpy.ops.export_scene.gltf(filepath=os.path.join(OUT,'akash_character.glb'),export_format='GLB',export_animations=True)
 open(os.path.join(OUT,'build_report.txt'),'w').write('Akash 3D character library. Includes 100 individually named stylized cast characters with varied face proportions, eyes, nose, mouth, skin tones, hair colors, outfit colors, ages and roles; plus Akash starter rig and animation actions. The 100 cast models are grouped and movable as separate collections but are not yet individually bone-deformation rigged. Bangla audio lip-sync is not automatic.\\n')
 print('AKASH BUILD FINISHED')
+
+# Export each cast character as its own portable GLB for the mobile web library.
+import json
+MODEL_DIR=os.path.join(OUT,'site','models')
+os.makedirs(MODEL_DIR,exist_ok=True)
+character_index=[]
+for idx,(role,gender,age) in enumerate(roles):
+ coll=bpy.data.collections.get('CAST_'+role.replace(' ','_'))
+ if not coll:
+  raise RuntimeError('Missing character collection: '+role)
+ bpy.ops.object.select_all(action='DESELECT')
+ export_objects=list(coll.objects)
+ for ob in export_objects:
+  ob.select_set(True)
+ if not export_objects:
+  raise RuntimeError('Empty character collection: '+role)
+ bpy.context.view_layer.objects.active=next((o for o in export_objects if o.type=='MESH'),export_objects[0])
+ filename=role.lower()+'.glb'
+ bpy.ops.export_scene.gltf(filepath=os.path.join(MODEL_DIR,filename),export_format='GLB',use_selection=True)
+ character_index.append({'id':role.lower(),'name':role.replace('_',' '),'role':role.replace('_',' '),'age':age,'gender':gender,'file':'models/'+filename})
+bpy.ops.object.select_all(action='DESELECT')
+with open(os.path.join(OUT,'site','characters.json'),'w',encoding='utf-8') as fp:
+ json.dump(character_index,fp,ensure_ascii=False,indent=2)
+print('EXPORTED INDIVIDUAL CAST MODELS:',len(character_index))
+
