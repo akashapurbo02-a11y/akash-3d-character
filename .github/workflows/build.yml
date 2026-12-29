@@ -1,20 +1,27 @@
-name: Build Akash 3D Character
+name: Build and Publish Akash 3D Character Maker
 on:
   workflow_dispatch:
   push:
     branches: [ main ]
 permissions:
   contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: "pages"
+  cancel-in-progress: true
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
       - name: Install Blender and NumPy
         run: |
           sudo apt-get update
           sudo apt-get install -y blender python3-numpy
-      - name: Build 3D prototype
+      - name: Build 3D character library
         shell: bash
         run: |
           set -euo pipefail
@@ -24,11 +31,30 @@ jobs:
           test -s output/akash_character.blend
           test -s output/akash_character.glb
           test -s output/build_report.txt
+          test -s output/site/characters.json
+          cp web/index.html output/site/index.html
+          test "$(find output/site/models -maxdepth 1 -name '*.glb' | wc -l)" -eq 100
       - name: Upload Blender and GLB files
         uses: actions/upload-artifact@v4
         with:
-          name: Akash-3D-Prototype
+          name: Akash-3D-Character-Library
           path: |
             output/akash_character.blend
             output/akash_character.glb
             output/build_report.txt
+            output/site/characters.json
+            output/site/models/*.glb
+      - name: Upload website for GitHub Pages
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: output/site
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Deploy website
+        id: deployment
+        uses: actions/deploy-pages@v4
