@@ -79,53 +79,75 @@ def cast_cylinder(name, a, b, radius, material):
  ob.rotation_euler=(Vector(b)-Vector(a)).to_track_quat('Z','Y').to_euler()
  for p in ob.data.polygons:p.use_smooth=True
  return ob
-def make_cast_person(role, x, gender, age, outfit, skin_color, hair_color, height=1.0):
+import colorsys
+def make_cast_person(role, x, y, gender, age, outfit, skin_color, hair_color, height=1.0, variant=0):
  coll=bpy.data.collections.new('CAST_'+role.replace(' ','_')); bpy.context.scene.collection.children.link(coll)
  clothes=cast_mat(role+'_clothes',outfit); face=cast_mat(role+'_skin',skin_color); hairm=cast_mat(role+'_hair',hair_color)
- shoe=white
- z=height
- made=[]
+ shoe=white; z=height; made=[]
  def keep(o):
   for cc in list(o.users_collection): cc.objects.unlink(o)
   coll.objects.link(o); made.append(o); return o
- # Head/body proportions vary gently by age and role; intentionally stylized, not photorealistic.
- keep(cast_ball(role+'_Torso',(x,0,1.02*z),(.22*z,.13*z,.30*z),clothes))
- keep(cast_ball(role+'_Head',(x,-.005,1.52*z),(.17*z,.15*z,.20*z),face))
- keep(cast_ball(role+'_Hair',(x,.012,1.68*z),(.18*z,.16*z,.09*z),hairm))
+ # Shape variation: distinct head proportions and facial geometry.
+ face_shapes=[(1.00,1.00,1.00),(1.12,.94,.92),(.91,1.06,1.08),(1.08,.92,1.12),(.94,1.10,.94)]
+ fw,fd,fh=face_shapes[variant%len(face_shapes)]
+ keep(cast_ball(role+'_Torso',(x,y,1.02*z),(.22*z,.13*z,.30*z),clothes))
+ keep(cast_ball(role+'_Head',(x,y-.005,1.52*z),(.17*z*fw,.15*z*fd,.20*z*fh),face))
+ # Hair cap and variable fringe / side locks.
+ keep(cast_ball(role+'_Hair',(x,y+.012,1.68*z),(.18*z*fw,.16*z,.09*z*(1+(variant%3)*.12)),hairm))
  for side in [-1,1]:
-  keep(cast_ball(role+'_Eye',(x+side*.06*z,-.145*z,1.55*z),(.022*z,.012*z,.025*z),dark))
-  keep(cast_cylinder(role+'_Arm',(x+side*.19*z,0,1.22*z),(x+side*.29*z,-.01,.78*z),.055*z,clothes))
-  keep(cast_ball(role+'_Hand',(x+side*.29*z,-.01,.76*z),(.05*z,.05*z,.06*z),face))
-  keep(cast_cylinder(role+'_Leg',(x+side*.09*z,0,.78*z),(x+side*.10*z,-.01,.18*z),.07*z,clothes))
-  keep(cast_ball(role+'_Shoe',(x+side*.10*z,-.06,.10*z),(.09*z,.15*z,.05*z),shoe))
- # Adult women receive a simple shawl/scarf accent; older roles get a beard accent.
+  eye_x=x+side*(.06*z*(.92+(variant%4)*.05))
+  eye_y=y-.145*z
+  keep(cast_ball(role+'_EyeWhite_'+str(side),(eye_x,eye_y,1.55*z),(.024*z,.012*z,.026*z),white))
+  keep(cast_ball(role+'_Pupil_'+str(side),(eye_x,eye_y-.012*z,1.55*z),(.012*z,.008*z,.016*z),dark))
+  keep(cast_ball(role+'_Eyebrow_'+str(side),(eye_x,y-.151*z,1.595*z),(.035*z,.012*z,.009*z),hairm))
+  keep(cast_cylinder(role+'_Arm_'+str(side),(x+side*.19*z,y,1.22*z),(x+side*.29*z,y-.01,.78*z),.055*z,clothes))
+  keep(cast_ball(role+'_Hand_'+str(side),(x+side*.29*z,y-.01,.76*z),(.05*z,.05*z,.06*z),face))
+  keep(cast_cylinder(role+'_Leg_'+str(side),(x+side*.09*z,y,.78*z),(x+side*.10*z,y-.01,.18*z),.07*z,clothes))
+  keep(cast_ball(role+'_Shoe_'+str(side),(x+side*.10*z,y-.06,.10*z),(.09*z,.15*z,.05*z),shoe))
+ # Nose and mouth are separate, visible facial features.
+ keep(cast_ball(role+'_Nose',(x,y-.158*z,1.505*z),(.025*z,.028*z,.040*z),face))
+ mouth_mat=cast_mat(role+'_mouth',(.20,.045,.055))
+ keep(cast_ball(role+'_Mouth',(x,y-.157*z,1.445*z),(.035*z,.012*z,.010*z),mouth_mat))
  if gender=='woman':
-  scarf=cast_mat(role+'_scarf',(.65,.22,.32))
-  keep(cast_ball(role+'_Scarf',(x,-.115*z,1.20*z),(.23*z,.035*z,.30*z),scarf))
- if age=='elder':
-  keep(cast_ball(role+'_Beard',(x,-.14*z,1.40*z),(.09*z,.045*z,.10*z),hairm))
- # Collection root lets the complete character be moved together in Blender.
+  scarf=cast_mat(role+'_scarf',(.25+.05*(variant%5),.12+.04*(variant%4),.28+.05*(variant%3)))
+  keep(cast_ball(role+'_Scarf',(x,y-.115*z,1.20*z),(.23*z,.035*z,.30*z),scarf))
+ if age=='elder' or variant%7==0:
+  keep(cast_ball(role+'_Beard',(x,y-.14*z,1.40*z),(.09*z,.045*z,.10*z),hairm))
+ if variant%6==0:
+  # Glasses for selected characters.
+  for side in [-1,1]:
+   keep(cast_ball(role+'_Glasses_'+str(side),(x+side*.06*z,y-.164*z,1.55*z),(.045*z,.012*z,.038*z),dark))
+ # Distinct hat/headwear accents for some roles.
+ if variant%9==0:
+  hatm=cast_mat(role+'_headwear',(.12,.16,.22))
+  keep(cast_ball(role+'_Cap',(x,y+.005*z,1.77*z),(.16*z,.15*z,.045*z),hatm))
  root=bpy.data.objects.new(role+'_ROOT',None); coll.objects.link(root)
  for ob in made: ob.parent=root
  return root
-cast_specs=[
- ('Mother',-3.2,'woman','elder',(.48,.12,.22),(.55,.31,.22),(.12,.08,.06),.92),
- ('Father',-2.6,'man','elder',(.22,.34,.48),(.55,.31,.22),(.035,.025,.02),1.02),
- ('Brother',-2.0,'man','adult',(.10,.25,.55),(.55,.31,.22),(.02,.015,.01),1.0),
- ('Sister',-1.4,'woman','adult',(.55,.16,.30),(.62,.38,.28),(.025,.015,.01),.96),
- ('Wife',-0.8,'woman','adult',(.28,.38,.62),(.58,.34,.24),(.02,.015,.01),.98),
- ('Child',-0.2,'man','child',(.95,.62,.08),(.62,.38,.28),(.025,.015,.01),.62),
- ('Uncle_Relative',.6,'man','elder',(.30,.38,.25),(.55,.31,.22),(.10,.08,.07),1.0),
- ('Aunt_Relative',1.2,'woman','elder',(.58,.30,.12),(.62,.38,.28),(.12,.08,.06),.90),
- ('Friend',1.8,'man','adult',(.12,.42,.42),(.55,.31,.22),(.02,.015,.01),1.0),
- ('Village_Elder',2.4,'man','elder',(.40,.32,.18),(.55,.31,.22),(.12,.08,.06),1.0),
- ('Chairman',3.0,'man','adult',(.20,.20,.28),(.55,.31,.22),(.02,.015,.01),1.04),
- ('Father_In_Law',3.6,'man','elder',(.32,.40,.55),(.55,.31,.22),(.10,.08,.06),1.0),
- ('Mother_In_Law',4.2,'woman','elder',(.52,.18,.28),(.62,.38,.28),(.12,.08,.06),.90),
- ('Doctor',4.8,'man','adult',(.88,.88,.90),(.55,.31,.22),(.02,.015,.01),1.02),
- ('Shopkeeper',5.4,'man','elder',(.18,.38,.26),(.55,.31,.22),(.12,.08,.06),.98)
+roles=[
+('Mother','woman','elder'),('Father','man','elder'),('Brother','man','adult'),('Sister','woman','adult'),('Wife','woman','adult'),('Husband','man','adult'),('Baby','child','child'),('Toddler','child','child'),('Teen_Boy','man','teen'),('Teen_Girl','woman','teen'),
+('Grandmother','woman','elder'),('Grandfather','man','elder'),('Uncle_Paternal','man','adult'),('Aunt_Paternal','woman','adult'),('Uncle_Maternal','man','adult'),('Aunt_Maternal','woman','adult'),('Cousin_Boy','man','teen'),('Cousin_Girl','woman','teen'),('Nephew','man','child'),('Niece','woman','child'),
+('Father_In_Law','man','elder'),('Mother_In_Law','woman','elder'),('Brother_In_Law','man','adult'),('Sister_In_Law','woman','adult'),('Son_In_Law','man','adult'),('Daughter_In_Law','woman','adult'),('Co_Wife','woman','adult'),('Newlywed_Groom','man','adult'),('Newlywed_Bride','woman','adult'),('Widower','man','elder'),
+('Best_Friend_Male','man','adult'),('Best_Friend_Female','woman','adult'),('Village_Elder','man','elder'),('Village_Matron','woman','elder'),('Chairman','man','adult'),('Ward_Member','man','adult'),('Village_Secretary','man','adult'),('Imam','man','elder'),('Muezzin','man','adult'),('Community_Volunteer','woman','adult'),
+('School_Teacher_Male','man','adult'),('School_Teacher_Female','woman','adult'),('Headmaster','man','elder'),('College_Student_Male','man','teen'),('College_Student_Female','woman','teen'),('Primary_Student_Boy','man','child'),('Primary_Student_Girl','woman','child'),('Private_Tutor','woman','adult'),('Librarian','man','adult'),('Principal','woman','elder'),
+('Doctor_Male','man','adult'),('Doctor_Female','woman','adult'),('Nurse','woman','adult'),('Pharmacist','man','adult'),('Dentist','woman','adult'),('Patient_Elder','man','elder'),('Patient_Child','child','child'),('Ambulance_Paramedic','man','adult'),('Clinic_Receptionist','woman','adult'),('Midwife','woman','adult'),
+('Shopkeeper','man','elder'),('Grocery_Cashier','woman','adult'),('Market_Vendor','man','adult'),('Fruit_Seller','woman','adult'),('Tailor','man','adult'),('Barber','man','adult'),('Restaurant_Chef','man','adult'),('Waiter','man','adult'),('Tea_Stall_Owner','man','elder'),('Delivery_Rider','man','adult'),
+('Farmer','man','elder'),('Farm_Woman','woman','adult'),('Fisherman','man','adult'),('Day_Labourer','man','adult'),('Construction_Worker','man','adult'),('Electrician','man','adult'),('Plumber','man','adult'),('Mechanic','man','adult'),('Rickshaw_Puller','man','elder'),('Garment_Worker','woman','adult'),
+('Police_Officer','man','adult'),('Female_Police','woman','adult'),('Firefighter','man','adult'),('Army_Soldier','man','adult'),('Security_Guard','man','elder'),('Lawyer','woman','adult'),('Judge','man','elder'),('Government_Officer','man','adult'),('Banker','woman','adult'),('Journalist','man','adult'),
+('Bus_Driver','man','adult'),('Truck_Driver','man','elder'),('Train_Conductor','man','adult'),('Airline_Crew','woman','adult'),('Hotel_Manager','man','adult'),('Housekeeper','woman','adult'),('Social_Worker','woman','adult'),('Wedding_Guest_Male','man','adult'),('Wedding_Guest_Female','woman','adult'),('Tourist','man','adult')
 ]
-for spec in cast_specs: make_cast_person(*spec)
+skin_palette=[(.55,.31,.22),(.68,.43,.32),(.42,.23,.16),(.76,.56,.43),(.59,.36,.25),(.48,.29,.22),(.72,.48,.35),(.36,.20,.14),(.63,.40,.30),(.82,.63,.50)]
+hair_palette=[(.015,.012,.012),(.10,.055,.025),(.22,.16,.10),(.38,.34,.29),(.06,.08,.12),(.28,.10,.06)]
+for i,(role,gender,age) in enumerate(roles):
+ hue=(i*0.61803398875)%1.0
+ rgb=colorsys.hsv_to_rgb(hue,.52,.78)
+ outfit=tuple(.10+.78*c for c in rgb)
+ skin_color=skin_palette[i%len(skin_palette)]
+ hair_color=hair_palette[(i*3+i//7)%len(hair_palette)]
+ col=(i%10); row=(i//10)
+ px=-7.2+col*1.6; py=4.0+row*1.7
+ height=.62 if age=='child' else (.86 if age=='teen' else (0.90 if age=='elder' else 1.0))
+ make_cast_person(role,px,py,gender,age,outfit,skin_color,hair_color,height,i)
 # Simple reusable Bangladeshi story locations: floor pads and identifiable props.
 def make_location(name, x, color):
  mc=cast_mat(name+'_ground',color)
@@ -157,5 +179,5 @@ scene.frame_start=1; scene.frame_end=25
 
 bpy.ops.object.select_all(action='SELECT'); bpy.context.view_layer.objects.active=rig
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT,'akash_character.blend')); bpy.ops.export_scene.gltf(filepath=os.path.join(OUT,'akash_character.glb'),export_format='GLB',export_animations=True)
-open(os.path.join(OUT,'build_report.txt'),'w').write('Akash procedural character prototype. Includes basic humanoid armature, starter body actions, mouth cavity, teeth, tongue, A_Open and E_Smile shape keys, talking mouth cycle, camera, lights and floor. Phoneme shapes are generic and do not constitute automatic Bangla audio lip-sync. Model is a stylized prototype, not photorealistic.\\n')
+open(os.path.join(OUT,'build_report.txt'),'w').write('Akash 3D character library. Includes 100 individually named stylized cast characters with varied face proportions, eyes, nose, mouth, skin tones, hair colors, outfit colors, ages and roles; plus Akash starter rig and animation actions. The 100 cast models are grouped and movable as separate collections but are not yet individually bone-deformation rigged. Bangla audio lip-sync is not automatic.\\n')
 print('AKASH BUILD FINISHED')
