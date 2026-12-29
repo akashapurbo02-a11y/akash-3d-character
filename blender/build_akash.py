@@ -200,7 +200,7 @@ for idx,(role,gender,age) in enumerate(roles):
  bpy.context.view_layer.objects.active=next((o for o in export_objects if o.type=='MESH'),export_objects[0])
  filename=role.lower()+'.glb'
  bpy.ops.export_scene.gltf(filepath=os.path.join(MODEL_DIR,filename),export_format='GLB',use_selection=True)
- character_index.append({'id':role.lower(),'name':role.replace('_',' '),'role':role.replace('_',' '),'age':age,'gender':gender,'file':'models/'+filename})
+ character_index.append({'id':role.lower(),'name':role.replace('_',' '),'role':role.replace('_',' '),'age':age,'gender':gender,'file':'models/'+filename,'x':-7.2+(idx%10)*1.6,'y':4.0+(idx//10)*1.7})
 bpy.ops.object.select_all(action='DESELECT')
 with open(os.path.join(OUT,'site','characters.json'),'w',encoding='utf-8') as fp:
  json.dump(character_index,fp,ensure_ascii=False,indent=2)
